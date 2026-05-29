@@ -419,13 +419,21 @@
                             <th class="sortable text-end" onclick="sortCompanies('market_cap')">Mkt Cap <i class="bi bi-arrow-down-up"></i></th>
                             <th class="text-end">Price</th>
                             <th class="text-end">P/E</th>
+                            <th class="text-end">Fwd P/E</th>
                             <th class="text-end">P/B</th>
-                            <th class="text-end">Div Yield</th>
+                            <th class="text-end">PEG</th>
+                            <th class="text-end">P/CF</th>
+                            <th class="text-end">Price/Cash</th>
+                            <th class="text-end">FCF Yld</th>
+                            <th class="text-end">Gross Mgn</th>
+                            <th class="text-end">EPS Gr</th>
+                            <th class="text-end">Rev Gr</th>
+                            <th class="text-end">Div Yld</th>
                             <th></th>
                         </tr>
                     </thead>
                     <tbody id="companyBody">
-                        <tr><td colspan="10" class="text-center text-secondary">Loading...</td></tr>
+                        <tr><td colspan="18" class="text-center text-secondary">Loading...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -625,7 +633,7 @@ async function loadCompanies() {
         const body = document.getElementById('companyBody');
 
         if (data.length === 0) {
-            body.innerHTML = '<tr><td colspan="10" class="text-center text-secondary">No companies found</td></tr>';
+            body.innerHTML = '<tr><td colspan="18" class="text-center text-secondary">No companies found</td></tr>';
             return;
         }
 
@@ -638,7 +646,15 @@ async function loadCompanies() {
                 <td class="text-end">${fmtMarketCap(c.market_cap)}</td>
                 <td class="text-end">${c.price ? '$' + Number(c.price).toFixed(2) : '—'}</td>
                 <td class="text-end"><span class="badge-pe ${peClass(c.pe_ratio)}">${fmtRatio(c.pe_ratio)}</span></td>
+                <td class="text-end"><span class="badge-pe ${peClass(c.forward_pe)}">${fmtRatio(c.forward_pe)}</span></td>
                 <td class="text-end">${fmtRatio(c.pb_ratio)}</td>
+                <td class="text-end">${fmtRatio(c.peg_ratio)}</td>
+                <td class="text-end">${fmtRatio(c.price_cash_flow_ratio)}</td>
+                <td class="text-end">${fmtRatio(c.price_to_cash)}</td>
+                <td class="text-end">${fmtPercent(c.fcf_yield)}</td>
+                <td class="text-end">${fmtPercent(c.gross_profit_margin)}</td>
+                <td class="text-end">${fmtPercent(c.eps_growth)}</td>
+                <td class="text-end">${fmtPercent(c.revenue_growth)}</td>
                 <td class="text-end">${fmtPercent(c.dividend_yield)}</td>
                 <td><i class="bi bi-chevron-right text-secondary"></i></td>
             </tr>
@@ -705,16 +721,38 @@ async function showCompany(symbol) {
                 </div>
             </div>
             <hr class="border-secondary">
-            <h6 class="mb-3"><i class="bi bi-graph-up text-success me-1"></i> Valuation Metrics (Latest)</h6>
+            <h6 class="mb-3"><i class="bi bi-graph-up text-success me-1"></i> Valuation &amp; Multiples</h6>
             <div class="row g-2 mb-4">
                 <div class="col-4 col-md-3"><div class="metric-label">P/E</div><div>${fmtRatio(latestVal.pe_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Fwd P/E</div><div>${fmtRatio(latestVal.forward_pe)}</div></div>
                 <div class="col-4 col-md-3"><div class="metric-label">P/B</div><div>${fmtRatio(latestVal.pb_ratio)}</div></div>
                 <div class="col-4 col-md-3"><div class="metric-label">P/S</div><div>${fmtRatio(latestVal.ps_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">PEG</div><div>${fmtRatio(latestVal.peg_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">P/CF</div><div>${fmtRatio(latestVal.price_cash_flow_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">P/FCF</div><div>${fmtRatio(latestVal.price_to_free_cf)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Price/Cash</div><div>${fmtRatio(latestVal.price_to_cash)}</div></div>
                 <div class="col-4 col-md-3"><div class="metric-label">EV/EBITDA</div><div>${fmtRatio(latestVal.ev_to_ebitda)}</div></div>
-                <div class="col-4 col-md-3"><div class="metric-label">D/E</div><div>${fmtRatio(latestVal.debt_to_equity)}</div></div>
-                <div class="col-4 col-md-3"><div class="metric-label">Current Ratio</div><div>${fmtRatio(latestVal.current_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">EV/Sales</div><div>${fmtRatio(latestVal.ev_to_revenue)}</div></div>
+            </div>
+            <h6 class="mb-3"><i class="bi bi-pie-chart text-warning me-1"></i> Margins &amp; Efficiency</h6>
+            <div class="row g-2 mb-4">
+                <div class="col-4 col-md-3"><div class="metric-label">Gross Margin</div><div>${fmtPercent(latestVal.gross_profit_margin)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Operating Margin</div><div>${fmtPercent(latestVal.operating_profit_margin)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Net Margin</div><div>${fmtPercent(latestVal.net_profit_margin)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">FCF Yield</div><div>${fmtPercent(latestVal.fcf_yield)}</div></div>
                 <div class="col-4 col-md-3"><div class="metric-label">ROE</div><div>${fmtPercent(latestVal.return_on_equity)}</div></div>
                 <div class="col-4 col-md-3"><div class="metric-label">ROA</div><div>${fmtPercent(latestVal.return_on_assets)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">D/E</div><div>${fmtRatio(latestVal.debt_to_equity)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Current Ratio</div><div>${fmtRatio(latestVal.current_ratio)}</div></div>
+            </div>
+            <h6 class="mb-3"><i class="bi bi-arrow-up text-info me-1"></i> Growth &amp; Cash Flow</h6>
+            <div class="row g-2 mb-4">
+                <div class="col-4 col-md-3"><div class="metric-label">Net Income</div><div class="text-money">${fmtMarketCap(latestVal.net_income)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Op Cash Flow</div><div class="text-money">${fmtMarketCap(latestVal.operating_cash_flow)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">EPS Growth (Y/Y)</div><div>${fmtPercent(latestVal.eps_growth)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Revenue Growth (Y/Y)</div><div>${fmtPercent(latestVal.revenue_growth)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">EPS</div><div>${fmtRatio(latestVal.eps, 2)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Dividend Yield</div><div>${fmtPercent(latestVal.dividend_yield)}</div></div>
             </div>`;
 
         // Valuation history mini-table
@@ -727,6 +765,7 @@ async function showCompany(symbol) {
                     <thead><tr>
                         <th>Date</th><th class="text-end">P/E</th><th class="text-end">P/B</th>
                         <th class="text-end">EV/EBITDA</th><th class="text-end">D/E</th><th class="text-end">ROE</th>
+                        <th class="text-end">PEG</th><th class="text-end">Gross Mgn</th><th class="text-end">EPS Gr</th>
                     </tr></thead>
                     <tbody>
                         ${vals.map(v => `
@@ -737,6 +776,9 @@ async function showCompany(symbol) {
                                 <td class="text-end">${fmtRatio(v.ev_to_ebitda)}</td>
                                 <td class="text-end">${fmtRatio(v.debt_to_equity)}</td>
                                 <td class="text-end">${fmtPercent(v.return_on_equity)}</td>
+                                <td class="text-end">${fmtRatio(v.peg_ratio)}</td>
+                                <td class="text-end">${fmtPercent(v.gross_profit_margin)}</td>
+                                <td class="text-end">${fmtPercent(v.eps_growth)}</td>
                             </tr>
                         `).join('')}
                     </tbody>

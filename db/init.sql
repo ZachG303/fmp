@@ -35,6 +35,19 @@ CREATE TABLE IF NOT EXISTS valuation_metrics (
     debt_to_equity    NUMERIC(10,4),
     current_ratio     NUMERIC(10,4),
     eps               NUMERIC(14,4),
+    -- New columns for enhanced metrics
+    peg_ratio             NUMERIC(10,4),
+    price_cash_flow_ratio NUMERIC(10,4),
+    fcf_yield             NUMERIC(10,6),
+    gross_profit_margin   NUMERIC(10,6),
+    operating_profit_margin NUMERIC(10,6),
+    net_profit_margin     NUMERIC(10,6),
+    net_income            NUMERIC(20,2),
+    operating_cash_flow   NUMERIC(20,2),
+    eps_growth            NUMERIC(10,6),
+    revenue_growth        NUMERIC(10,6),
+    forward_pe            NUMERIC(10,4),
+    price_to_cash         NUMERIC(10,4),
     first_inserted    TIMESTAMPTZ DEFAULT NOW(),
     last_updated      TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(symbol, date)
@@ -98,7 +111,46 @@ SELECT DISTINCT ON (v.symbol)
     v.return_on_assets,
     v.debt_to_equity,
     v.current_ratio,
-    v.eps
+    v.eps,
+    v.peg_ratio,
+    v.price_cash_flow_ratio,
+    v.fcf_yield,
+    v.gross_profit_margin,
+    v.operating_profit_margin,
+    v.net_profit_margin,
+    v.net_income,
+    v.operating_cash_flow,
+    v.eps_growth,
+    v.revenue_growth,
+    v.forward_pe,
+    v.price_to_cash
 FROM valuation_metrics v
 JOIN fmp_companies c ON c.symbol = v.symbol
 ORDER BY v.symbol, v.date DESC;
+
+-- Agent reasoning log for AI screening output traceability
+CREATE TABLE IF NOT EXISTS agent_reasoning_log (
+    id                SERIAL PRIMARY KEY,
+    run_id            UUID NOT NULL,
+    run_date          DATE NOT NULL,
+    ticker            TEXT NOT NULL,
+    company_name      TEXT,
+    score_total       INTEGER,
+    score_thematic    INTEGER,
+    score_quality     INTEGER,
+    score_valuation   INTEGER,
+    score_moat        INTEGER,
+    score_inflection  INTEGER,
+    risk_deductions   INTEGER,
+    themes            TEXT[],
+    key_quote         TEXT,
+    analog_theses     TEXT[],
+    shortlisted       BOOLEAN,
+    analyst_verdict   TEXT,
+    outcome_90d       NUMERIC,
+    notes             TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_reasoning_log_run    ON agent_reasoning_log(run_id);
+CREATE INDEX IF NOT EXISTS idx_reasoning_log_ticker ON agent_reasoning_log(ticker);
+CREATE INDEX IF NOT EXISTS idx_reasoning_log_shortlist ON agent_reasoning_log(shortlisted) WHERE shortlisted = TRUE;

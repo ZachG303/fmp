@@ -105,7 +105,13 @@ def api_companies():
             lv.pe_ratio, lv.pb_ratio, lv.ps_ratio,
             lv.ev_to_ebitda, lv.dividend_yield,
             lv.return_on_equity, lv.return_on_assets,
-            lv.debt_to_equity, lv.current_ratio, lv.eps
+            lv.debt_to_equity, lv.current_ratio, lv.eps,
+            lv.peg_ratio, lv.price_cash_flow_ratio,
+            lv.fcf_yield, lv.gross_profit_margin,
+            lv.operating_profit_margin, lv.net_profit_margin,
+            lv.net_income, lv.operating_cash_flow,
+            lv.eps_growth, lv.revenue_growth,
+            lv.forward_pe, lv.price_to_cash
         FROM fmp_companies c
         LEFT JOIN latest_valuations lv ON lv.symbol = c.symbol
         WHERE {' AND '.join(where)}

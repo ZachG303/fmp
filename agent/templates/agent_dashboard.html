@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Stock Screening Agent — Results</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #d29922;
+      --orange: #db6d28;
+      --purple: #bc8cff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+    header .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-shortlist { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.4); }
+    .badge-rejected  { background: rgba(248,81,73,0.15);  color: var(--red);   border: 1px solid rgba(248,81,73,0.4); }
+    .badge-weak      { background: rgba(210,153,34,0.15); color: var(--yellow); border: 1px solid rgba(210,153,34,0.4); }
+
+    /* ── Layout ── */
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 32px; }
+
+    /* ── Summary Cards ── */
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 20px;
+    }
+    .card .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .card .value { font-size: 26px; font-weight: 700; }
+    .card .sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Section ── */
+    .section { margin-bottom: 40px; }
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 16px;
+    }
+
+    /* ── SQL Panel ── */
+    .sql-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .sql-header {
+      background: var(--surface2);
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sql-header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .sql-code {
+      padding: 16px;
+      font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: #c9d1d9;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .sql-code .kw  { color: #ff7b72; }   /* keywords */
+    .sql-code .cm  { color: #8b949e; font-style: italic; }  /* comments */
+    .sql-code .fn  { color: #d2a8ff; }   /* functions */
+    .sql-code .str { color: #a5d6ff; }   /* strings */
+    .sql-code .num { color: #79c0ff; }   /* numbers */
+
+    /* ── Score Bar ── */
+    .score-bar-wrap { margin-bottom: 24px; }
+    .score-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .score-bar {
+      height: 10px;
+      background: var(--surface2);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 0.6s ease;
+    }
+    .score-fill-green  { background: linear-gradient(90deg, #238636, #3fb950); }
+    .score-fill-yellow { background: linear-gradient(90deg, #9e6a03, #d29922); }
+    .score-fill-red    { background: linear-gradient(90deg, #da3633, #f85149); }
+
+    /* ── Company Cards ── */
+    .company-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .company-card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .ticker-badge {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--accent);
+    }
+    .company-name { font-size: 15px; font-weight: 500; color: var(--text); }
+    .score-big {
+      margin-left: auto;
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .score-big .denom { font-size: 16px; color: var(--muted); font-weight: 400; }
+
+    /* ── Scoring Breakdown Table ── */
+    .breakdown { padding: 16px 20px; }
+    .breakdown-row {
+      display: grid;
+      grid-template-columns: 200px 1fr 60px 320px;
+      gap: 12px;
+      align-items: start;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .breakdown-row:last-child { border-bottom: none; }
+    .breakdown-row.sub { padding-left: 12px; font-size: 12px; color: var(--muted); }
+    .bdim {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+    }
+    .bdim .pip {
+      width: 3px;
+      height: 14px;
+      border-radius: 2px;
+    }
+    .pip-a { background: #58a6ff; }
+    .pip-b { background: #3fb950; }
+    .pip-c { background: #d29922; }
+    .pip-d { background: #db6d28; }
+    .pip-e { background: #bc8cff; }
+    .pip-r { background: var(--red); }
+
+    .bd-label { color: var(--muted); }
+    .bd-score { font-weight: 700; text-align: right; }
+    .bd-reason { color: #c9d1d9; font-size: 12.5px; }
+
+    .score-a { color: #58a6ff; }
+    .score-b { color: #3fb950; }
+    .score-c { color: #d29922; }
+    .score-d { color: #db6d28; }
+    .score-e { color: #bc8cff; }
+    .score-r { color: var(--red); }
+
+    /* ── Full Reasoning ── */
+    .reasoning-section { padding: 16px 20px; border-top: 1px solid var(--border); }
+    .reasoning-toggle {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .reasoning-toggle:hover { color: var(--text); border-color: var(--muted); }
+    .reasoning-content {
+      display: none;
+      margin-top: 12px;
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 16px;
+      font-size: 13px;
+      line-height: 1.8;
+      color: #c9d1d9;
+      white-space: pre-wrap;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+    .reasoning-content.open { display: block; }
+
+    /* ── Playbook Summary ── */
+    .playbook-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .playbook-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .playbook-item .p-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .playbook-item .p-value { font-weight: 600; font-size: 14px; }
+    .playbook-item .p-desc  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 16px 32px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🤖 AI Stock Screening Agent</h1>
+    <div class="meta">Run ID: {{RUN_ID}} &nbsp;·&nbsp; {{RUN_DATE}}</div>
+  </div>
+  <div style="text-align:right">
+    <span class="badge badge-{{SHORTLIST_BADGE}}">{{SHORTLIST_LABEL}}</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ── Summary Cards ── -->
+  <div class="summary-row">
+    <div class="card">
+      <div class="label">Candidates Scored</div>
+      <div class="value">{{CANDIDATE_COUNT}}</div>
+      <div class="sub">from SQL pre-filter</div>
+    </div>
+    <div class="card">
+      <div class="label">Shortlisted (≥55)</div>
+      <div class="value">{{SHORTLIST_COUNT}}</div>
+      <div class="sub">passed to human review</div>
+    </div>
+    <div class="card">
+      <div class="label">SQL Pre-filter Rows</div>
+      <div class="value">{{DB_TOTAL}}</div>
+      <div class="sub">valuation_metrics rows evaluated</div>
+    </div>
+    <div class="card">
+      <div class="label">Top Score</div>
+      <div class="value">{{TOP_SCORE}}</div>
+      <div class="sub">{{TOP_TICKER}}</div>
+    </div>
+  </div>
+
+  <!-- ── Framework Summary ── -->
+  <div class="section">
+    <div class="section-title">📐 Scoring Framework (0–100 pts)</div>
+    <div class="playbook-grid">
+      <div class="playbook-item">
+        <div class="p-label">A. Thematic Overlap</div>
+        <div class="p-value">0–30 pts</div>
+        <div class="p-desc">AI infra · Defense · Grid · Robotics · Telecom · Space</div>
+      </div>
+      <div class="playbook-item">
+        <div class="p-label">B. Fundamental Quality</div>
+        <div class="p-value">0–25 pts</div>
+        <div class="p-desc">Revenue growth · Gross margin · FCF acceleration</div>
+      </div>
+      <div class="playbook-item">
+        <div class="p-label">C. Valuation Asymmetry</div>
+        <div class="p-value">0–20 pts</div>
+        <div class="p-desc">PEG &lt; 0.5 · EV/Sales &lt; 1× · Below 2× cash</div>
+      </div>
+      <div class="playbook-item">
+        <div class="p-label">D. Moat &amp; Structure</div>
+        <div class="p-value">0–15 pts</div>
+        <div class="p-desc">Niche leadership · Switching costs · IP · Activist</div>
+      </div>
+      <div class="playbook-item">
+        <div class="p-label">E. Inflection Signals</div>
+        <div class="p-value">0–10 pts</div>
+        <div class="p-desc">New contracts · Margin acceleration · Accretive M&amp;A</div>
+      </div>
+      <div class="playbook-item">
+        <div class="p-label">⚠️ Risk Deductions</div>
+        <div class="p-value">−8 to −15 pts</div>
+        <div class="p-desc">Customer concentration · High debt · China exposure · PE control</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SQL Pre-filter ── -->
+  <div class="section">
+    <div class="section-title">🔍 Layer 1 — SQL Pre-filter (Hard Gate)</div>
+    <div class="sql-block">
+      <div class="sql-header"><span class="dot"></span> PostgreSQL — agent_reasoning_log.pre_filter</div>
+      <div class="sql-code">{{SQL_PREVIEW}}</div>
+    </div>
+    <p style="color:var(--muted);font-size:12px;margin-top:8px;">
+      The SQL pre-filter runs first and is a <strong>hard gate</strong> — any company that fails is excluded before the AI reads a single transcript.
+      It applies valuation, growth, margin, size, profitability, debt, and freshness criteria against the existing <code>valuation_metrics</code> dataset.
+    </p>
+  </div>
+
+  <!-- ── AI Playbook ── -->
+  <div class="section">
+    <div class="section-title">🧠 Layer 2 — AI Playbook (System Prompt)</div>
+    <div class="sql-block">
+      <div class="sql-header"><span class="dot" style="background:var(--purple)"></span> System Prompt sent to DeepSeek V4 Flash</div>
+      <div class="sql-code" style="white-space:pre-wrap;padding:20px;">{{PLAYBOOK_PREVIEW}}</div>
+    </div>
+    <p style="color:var(--muted);font-size:12px;margin-top:8px;">
+      The AI receives quantitative metrics from the SQL layer plus the company's most recent earnings transcript and SEC filings.
+      It then applies the scoring rubric above and outputs structured reasoning for each company.
+    </p>
+  </div>
+
+  <!-- ── Results ── -->
+  <div class="section">
+    <div class="section-title">📊 Screening Results</div>
+
+    {{RESULTS_CARDS}}
+
+  </div>
+
+</div>
+
+<footer>
+  AI Stock Screening Agent · {{RUN_DATE}} · Powered by DeepSeek V4 Flash via OpenRouter<br>
+  Reasoning log written to <code>agent_reasoning_log</code> table · Feedback loop: populate <code>analyst_verdict</code> + <code>outcome_90d</code> columns over time
+</footer>
+
+<script>
+  function toggle(id) {
+    const el = document.getElementById(id);
+    el.classList.toggle('open');
+    const btn = el.previousElementSibling;
+    btn.textContent = el.classList.contains('open') ? '▲ Hide full reasoning' : '▶ Show full reasoning';
+  }
+</script>
+
+</body>
+</html>

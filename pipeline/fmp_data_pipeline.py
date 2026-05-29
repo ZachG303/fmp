@@ -91,9 +91,78 @@ class FMPClient:
         except Exception:
             return None
 
-    def get_key_metrics(self, symbol, limit=4):
+    def get_key_metrics(self, symbol, limit=1):
+        """Fetch key metrics TTM (EV/Sales, EV/EBITDA, ROE, ROA, FCF Yield, Current Ratio).
+        Uses the TTM endpoint for proper annualized metrics."""
         try:
-            resp = self._get("key-metrics", {"symbol": symbol, "limit": limit})
+            resp = self._get("key-metrics-ttm", {"symbol": symbol})
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def get_ratios(self, symbol, limit=1):
+        """Fetch financial ratios TTM (P/E, P/B, P/S, PEG, P/CF, P/FCF, D/E, margins).
+        Uses the TTM endpoint for proper annualized multiples."""
+        try:
+            resp = self._get("ratios-ttm", {"symbol": symbol})
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def get_income_statement(self, symbol, limit=1):
+        """Fetch income statement (netIncome, etc.)."""
+        try:
+            resp = self._get("income-statement", {"symbol": symbol, "limit": limit, "period": "quarter"})
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def get_cash_flow_statement(self, symbol, limit=1):
+        """Fetch cash flow statement (operatingCashFlow, etc.)."""
+        try:
+            resp = self._get("cash-flow-statement", {"symbol": symbol, "limit": limit, "period": "quarter"})
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def get_financial_growth(self, symbol, limit=1):
+        """Fetch financial growth (epsgrowth, revenueGrowth, etc.)."""
+        try:
+            resp = self._get("financial-growth", {"symbol": symbol, "limit": limit, "period": "quarter"})
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def get_analyst_estimates(self, symbol, limit=2):
+        """Fetch analyst estimates (forward EPS estimates)."""
+        try:
+            resp = self._get("analyst-estimates", {"symbol": symbol, "limit": limit, "period": "annual"})
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def get_balance_sheet(self, symbol, limit=1):
+        """Fetch balance sheet (cashAndCashEquivalents)."""
+        try:
+            resp = self._get("balance-sheet-statement", {"symbol": symbol, "limit": limit, "period": "quarter"})
             if resp.status_code != 200:
                 return []
             data = resp.json()
@@ -129,7 +198,67 @@ class FMPClient:
             return None
 
 
-# ── Database Helpers ──
+# ── Field Name Normalizer ──
+# FMP's /stable/ API uses different field names than the older /api/v3/ endpoint.
+# This maps the actual /stable/ field names to the camelCase names our upsert expects.
+
+FMP_FIELD_MAP = {
+    # ── Ratios TTM endpoint (primary source for valuation multiples) ──
+    "priceToEarningsRatioTTM": "peRatio",
+    "priceToBookRatioTTM": "pbRatio",
+    "priceToSalesRatioTTM": "psRatio",
+    "priceToEarningsGrowthRatioTTM": "pegRatio",
+    "priceToOperatingCashFlowRatioTTM": "priceCashFlowRatio",
+    "priceToFreeCashFlowRatioTTM": "priceToFreeCashFlows",
+    "debtToEquityRatioTTM": "debtToEquity",
+    "enterpriseValueMultipleTTM": "evToEBITDA",
+    "grossProfitMarginTTM": "grossProfitMargin",
+    "operatingProfitMarginTTM": "operatingProfitMargin",
+    "netProfitMarginTTM": "netProfitMargin",
+    "dividendYieldTTM": "dividendYield",
+    # ── Key Metrics TTM endpoint ──
+    "evToSalesTTM": "evToSales",
+    "evToEBITDATTM": "evToEBITDA",
+    "currentRatioTTM": "currentRatio",
+    "returnOnEquityTTM": "returnOnEquity",
+    "returnOnAssetsTTM": "returnOnAssets",
+    "freeCashFlowYieldTTM": "freeCashFlowYield",
+    "enterpriseValueTTM": "enterpriseValue",
+    # ── Ratios endpoint (non-TTM fallback) ──
+    "priceToEarningsRatio": "peRatio",
+    "priceToBookRatio": "pbRatio",
+    "priceToSalesRatio": "psRatio",
+    "priceToEarningsGrowthRatio": "pegRatio",
+    "priceToOperatingCashFlowRatio": "priceCashFlowRatio",
+    "priceToFreeCashFlowRatio": "priceToFreeCashFlows",
+    "debtToEquityRatio": "debtToEquity",
+    "enterpriseValueMultiple": "evToEBITDA",
+    "grossProfitMargin": "grossProfitMargin",
+    "operatingProfitMargin": "operatingProfitMargin",
+    "netProfitMargin": "netProfitMargin",
+    "freeCashFlowYield": "freeCashFlowYield",
+    # ── Financial growth endpoint (quarterly Y/Y) ──
+    "epsgrowth": "epsGrowth",
+    "revenueGrowth": "revenueGrowth",
+    # ── Income / Cash flow statements (quarterly) ──
+    "netIncome": "netIncome",
+    "operatingCashFlow": "operatingCashFlow",
+    # ── Balance sheet ──
+    "cashAndCashEquivalents": "cashAndCashEquivalents",
+}
+
+
+def normalize_fmp_record(record):
+    """Rename FMP /stable/ API keys to the camelCase names our upsert expects."""
+    if not record:
+        return record
+    normalized = {}
+    for key, value in record.items():
+        if key in FMP_FIELD_MAP:
+            normalized[FMP_FIELD_MAP[key]] = value
+        else:
+            normalized[key] = value
+    return normalized
 
 
 # ── Database Helpers ──
@@ -179,7 +308,11 @@ class Database:
                 (symbol, date, market_cap, enterprise_value, pe_ratio, pb_ratio,
                  ps_ratio, ev_to_ebitda, ev_to_revenue, price_to_free_cf,
                  dividend_yield, return_on_equity, return_on_assets, debt_to_equity,
-                 current_ratio, eps)
+                 current_ratio, eps,
+                 peg_ratio, price_cash_flow_ratio, fcf_yield,
+                 gross_profit_margin, operating_profit_margin, net_profit_margin,
+                 net_income, operating_cash_flow, eps_growth, revenue_growth,
+                 forward_pe, price_to_cash)
             VALUES %s
             ON CONFLICT (symbol, date) DO UPDATE SET
                 market_cap       = COALESCE(EXCLUDED.market_cap, valuation_metrics.market_cap),
@@ -196,6 +329,18 @@ class Database:
                 debt_to_equity   = COALESCE(EXCLUDED.debt_to_equity, valuation_metrics.debt_to_equity),
                 current_ratio    = COALESCE(EXCLUDED.current_ratio, valuation_metrics.current_ratio),
                 eps              = COALESCE(EXCLUDED.eps, valuation_metrics.eps),
+                peg_ratio                = COALESCE(EXCLUDED.peg_ratio, valuation_metrics.peg_ratio),
+                price_cash_flow_ratio    = COALESCE(EXCLUDED.price_cash_flow_ratio, valuation_metrics.price_cash_flow_ratio),
+                fcf_yield                = COALESCE(EXCLUDED.fcf_yield, valuation_metrics.fcf_yield),
+                gross_profit_margin      = COALESCE(EXCLUDED.gross_profit_margin, valuation_metrics.gross_profit_margin),
+                operating_profit_margin  = COALESCE(EXCLUDED.operating_profit_margin, valuation_metrics.operating_profit_margin),
+                net_profit_margin        = COALESCE(EXCLUDED.net_profit_margin, valuation_metrics.net_profit_margin),
+                net_income               = COALESCE(EXCLUDED.net_income, valuation_metrics.net_income),
+                operating_cash_flow      = COALESCE(EXCLUDED.operating_cash_flow, valuation_metrics.operating_cash_flow),
+                eps_growth               = COALESCE(EXCLUDED.eps_growth, valuation_metrics.eps_growth),
+                revenue_growth           = COALESCE(EXCLUDED.revenue_growth, valuation_metrics.revenue_growth),
+                forward_pe               = COALESCE(EXCLUDED.forward_pe, valuation_metrics.forward_pe),
+                price_to_cash            = COALESCE(EXCLUDED.price_to_cash, valuation_metrics.price_to_cash),
                 last_updated     = NOW()
         """
         values = []
@@ -208,6 +353,18 @@ class Database:
                 r.get("dividendYield"), r.get("returnOnEquity"),
                 r.get("returnOnAssets"), r.get("debtToEquity"),
                 r.get("currentRatio"), r.get("eps"),
+                r.get("pegRatio"),
+                r.get("priceCashFlowRatio"),
+                r.get("freeCashFlowYield"),
+                r.get("grossProfitMargin"),
+                r.get("operatingProfitMargin"),
+                r.get("netProfitMargin"),
+                r.get("netIncome"),
+                r.get("operatingCashFlow"),
+                r.get("epsGrowth"),
+                r.get("revenueGrowth"),
+                r.get("forwardPe"),
+                r.get("priceToCash"),
             ))
         with self.conn.cursor() as cur:
             execute_values(cur, sql, values, page_size=100)
@@ -378,25 +535,172 @@ def main():
         sym = c["symbol"]
         log.info(f"  [{i+1}/{len(qualified)}] {sym}")
 
-        # Key metrics
+        # ── Step A: Quarterly financial statements (create the base row) ──
+        sym_metrics = 0
+
+        # Income Statement (quarterly — gives us Net Income, EPS, date)
         try:
-            m = fmp.get_key_metrics(sym, limit=4)
-            if m:
-                for x in m:
+            income = fmp.get_income_statement(sym)
+            if income:
+                for x in income:
                     x["symbol"] = sym
-                db.upsert_valuations(m)
-                total_valuations += len(m)
+                income = [normalize_fmp_record(x) for x in income]
+                db.upsert_valuations(income)
+                sym_metrics += len(income)
         except Exception as e:
-            log.warning(f"    metrics: {e}")
+            log.warning(f"    income-statement: {e}")
+
+        # Cash Flow Statement (quarterly — gives us Operating Cash Flow)
+        try:
+            cash_flow = fmp.get_cash_flow_statement(sym)
+            if cash_flow:
+                for x in cash_flow:
+                    x["symbol"] = sym
+                cash_flow = [normalize_fmp_record(x) for x in cash_flow]
+                db.upsert_valuations(cash_flow)
+                sym_metrics += len(cash_flow)
+        except Exception as e:
+            log.warning(f"    cash-flow-statement: {e}")
+
+        # Financial Growth (quarterly Y/Y — EPS growth, Revenue growth)
+        try:
+            growth = fmp.get_financial_growth(sym)
+            if growth:
+                for x in growth:
+                    x["symbol"] = sym
+                growth = [normalize_fmp_record(x) for x in growth]
+                db.upsert_valuations(growth)
+                sym_metrics += len(growth)
+        except Exception as e:
+            log.warning(f"    financial-growth: {e}")
+
+        # ── Step B: TTM valuation multiples & margins (merge into latest row) ──
+        # These are annualized metrics that should NOT come from a single quarter.
+        # We UPDATE the most recent row created above with TTM data.
+
+        # Helper: update the latest row for this symbol
+        def _update_latest(col_updates):
+            """Update the latest valuation row for sym with a dict of {col: value}."""
+            if not col_updates:
+                return 0
+            sets = ", ".join(f"{col} = %s" for col in col_updates)
+            vals = list(col_updates.values())
+            vals.extend([sym, sym])
+            with db.conn.cursor() as cur:
+                cur.execute(f"""
+                    UPDATE valuation_metrics
+                    SET {sets}, last_updated = NOW()
+                    WHERE symbol = %s
+                    AND date = (SELECT date FROM valuation_metrics
+                                WHERE symbol = %s ORDER BY date DESC LIMIT 1)
+                """, vals)
+                cnt = cur.rowcount
+                if cnt > 0:
+                    db.conn.commit()
+                return cnt
+
+        # Ratios TTM (P/E, P/B, P/S, PEG, P/CF, P/FCF, D/E, margins)
+        try:
+            ratios = fmp.get_ratios(sym)
+            if ratios and len(ratios) > 0:
+                r = normalize_fmp_record(ratios[0])
+                updates = {}
+                for api_key, db_col in [
+                    ("peRatio", "pe_ratio"), ("pbRatio", "pb_ratio"),
+                    ("psRatio", "ps_ratio"), ("pegRatio", "peg_ratio"),
+                    ("priceCashFlowRatio", "price_cash_flow_ratio"),
+                    ("priceToFreeCashFlows", "price_to_free_cf"),
+                    ("debtToEquity", "debt_to_equity"),
+                    ("grossProfitMargin", "gross_profit_margin"),
+                    ("operatingProfitMargin", "operating_profit_margin"),
+                    ("netProfitMargin", "net_profit_margin"),
+                    ("dividendYield", "dividend_yield"),
+                ]:
+                    val = r.get(api_key)
+                    if val is not None:
+                        updates[db_col] = val
+                if updates:
+                    cnt = _update_latest(updates)
+                    sym_metrics += cnt
+        except Exception as e:
+            log.warning(f"    ratios-ttm: {e}")
+
+        # Key Metrics TTM (EV/Sales, EV/EBITDA, ROE, ROA, FCF Yield, Current Ratio)
+        try:
+            key_metrics = fmp.get_key_metrics(sym)
+            if key_metrics and len(key_metrics) > 0:
+                km = normalize_fmp_record(key_metrics[0])
+                updates = {}
+                for api_key, db_col in [
+                    ("evToSales", "ev_to_revenue"),
+                    ("evToEBITDA", "ev_to_ebitda"),
+                    ("currentRatio", "current_ratio"),
+                    ("returnOnEquity", "return_on_equity"),
+                    ("returnOnAssets", "return_on_assets"),
+                    ("freeCashFlowYield", "fcf_yield"),
+                    ("enterpriseValue", "enterprise_value"),
+                    ("marketCap", "market_cap"),
+                ]:
+                    val = km.get(api_key)
+                    if val is not None:
+                        updates[db_col] = val
+                if updates:
+                    cnt = _update_latest(updates)
+                    sym_metrics += cnt
+        except Exception as e:
+            log.warning(f"    key-metrics-ttm: {e}")
+
+        # ── Forward P/E from Analyst Estimates ──
+        # Forward P/E = Price / estimated EPS (next fiscal year)
+        try:
+            estimates = fmp.get_analyst_estimates(sym, limit=3)
+            if estimates and len(estimates) > 0:
+                today = datetime.now().date()
+                best = None
+                for est in reversed(estimates):
+                    est_date = est.get("date", "")
+                    try:
+                        ed = datetime.strptime(est_date, "%Y-%m-%d").date()
+                        if ed >= today:
+                            best = est
+                            break
+                    except ValueError:
+                        continue
+                if best is None:
+                    best = estimates[-1]
+                eps_est = best.get("epsAvg")
+                if eps_est and eps_est > 0:
+                    price = c.get("price", 0) or 0
+                    forward_pe = round(price / eps_est, 4) if price > 0 else None
+                    if forward_pe is not None:
+                        _update_latest({"forward_pe": forward_pe})
+                        sym_metrics += 1
+        except Exception as e:
+            log.warning(f"    forward-pe: {e}")
+
+        # ── Price-to-Cash from Balance Sheet ──
+        try:
+            bs = fmp.get_balance_sheet(sym, limit=1)
+            if bs and len(bs) > 0:
+                cash = bs[0].get("cashAndCashEquivalents", 0) or 0
+                mcap = c.get("market_cap", 0) or 0
+                price_to_cash = round(mcap / cash, 4) if cash > 0 else None
+                if price_to_cash is not None:
+                    _update_latest({"price_to_cash": price_to_cash})
+                    sym_metrics += 1
+        except Exception as e:
+            log.warning(f"    price-to-cash: {e}")
 
         # SEC filings
+        filings_count = 0
         try:
             f = fmp.get_sec_filings(sym, limit=20)
             if f:
                 for x in f:
                     x["symbol"] = sym
                 db.upsert_sec_filings(f)
-                total_filings += len(f)
+                filings_count = len(f)
+                total_filings += filings_count
         except Exception as e:
             log.warning(f"    filings: {e}")
 
@@ -422,7 +726,8 @@ def main():
             except Exception as e:
                 log.warning(f"    transcript {year}Q{quarter}: {e}")
 
-        log.info(f"    → {len(m) if m else 0} metrics, {len(f) if f else 0} filings, {sym_transcripts} transcripts")
+        total_valuations += sym_metrics
+        log.info(f"    → {sym_metrics} valuation rows, {filings_count} filings, {sym_transcripts} transcripts")
 
     db.close()
     log.info(f"\n{'='*60}")
