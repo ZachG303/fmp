@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """
-FMP Data Pipeline — Engineering & Construction / Industrial Services
---------------------------------------------------------------------
-Pulls company profiles from Financial Modeling Prep (free tier) for
-Engineering & Construction and Industrial Services companies with
-market cap $0-$10B. Limit 65, no sorting — first matching tickers
-from the curated list are used.
+FMP Base URL for financial data API.
 
 Usage:
     export FMP_API_KEY="your_key_here"
     python fmp_data_pipeline.py
+
+Gathers companies from S&P 500, NASDAQ, and Dow Jones constituents,
+profiles them, and keeps those with market cap < $10B (any industry).
+Then pulls quarterly financials, TTM ratios, SEC filings, and transcripts.
 
 Requires:
     pip install requests psycopg2-binary
@@ -36,7 +35,7 @@ DATABASE_URL = os.environ.get(
     "postgresql://agent_puller:agent_puller_secret@localhost:5432/agent_puller_db"
 )
 
-# ── Curated ticker list (in desired insertion order ── no sorting applied) ──
+# ── Curated ticker list (used as fallback / initial set) ──
 TICKERS = [
     "FLR","PWR","J","KBR","TTEK","EME","MTZ","ACA","APG","PRIM",
     "MYRG","FIX","STN","GVA","DY","TPC","LMB","POWL","IESC","PRLB",
@@ -52,20 +51,10 @@ TICKERS = [
 ]
 TICKERS = list(dict.fromkeys(TICKERS))
 
-MAX_COMPANIES = 65
-TRANSCRIPT_RECENT_QUARTERS = 2  # only pull the 2 most recent completed quarters
-TARGET_INDUSTRIES = [
-    "Engineering & Construction",
-    "Industrial Services",
-    "Industrial - Infrastructure Operations",
-    "Building Materials",
-    "Construction Materials",
-    "Engineering",
-    "Construction",
-    "Heavy Civil & Construction",
-    "Industrial Distribution",
-    "Specialty Industrial Machinery",
-]
+MAX_COMPANIES = 200               # max companies to process
+TRANSCRIPT_RECENT_QUARTERS = 2    # only pull the 2 most recent completed quarters
+MAX_MARKET_CAP = 10_000_000_000   # $10B maximum — companies BELOW this threshold
+# No industry restriction — any industry qualifies
 
 # ── FMP API Client ──
 
@@ -90,6 +79,34 @@ class FMPClient:
             return data[0] if isinstance(data, list) and len(data) > 0 else None
         except Exception:
             return None
+
+    def get_index_constituents(self, index_name: str = "sp500"):
+        """
+        Fetch index constituent symbols.
+        Supported: sp500-constituent, nasdaq-constituent, dowjones-constituent
+        """
+        try:
+            resp = self._get(f"{index_name}-constituent")
+            if resp.status_code != 200:
+                log.warning("Index %s returned %s", index_name, resp.status_code)
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception as e:
+            log.warning("Index %s error: %s", index_name, e)
+            return []
+
+    def get_stock_list(self):
+        """Fetch the full universe of ticker symbols (no market cap data)."""
+        try:
+            resp = self._get("stock-list")
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            return data if isinstance(data, list) else []
+        except Exception as e:
+            log.warning("stock-list error: %s", e)
+            return []
 
     def get_key_metrics(self, symbol, limit=1):
         """Fetch key metrics TTM (EV/Sales, EV/EBITDA, ROE, ROA, FCF Yield, Current Ratio).
@@ -418,19 +435,6 @@ class Database:
         log.info("Upserted %d transcripts", len(rows))
 
 
-# ── Industry matching ──
-
-def industry_matches(industry):
-    """Check if a company's industry name matches our targets."""
-    if not industry:
-        return False
-    ind_lower = industry.lower()
-    for target in TARGET_INDUSTRIES:
-        if target.lower() in ind_lower or ind_lower in target.lower():
-            return True
-    return False
-
-
 # ── Main Pipeline ──
 
 def main():
@@ -441,69 +445,68 @@ def main():
     fmp = FMPClient(FMP_API_KEY)
     db = Database(DATABASE_URL)
 
-    log.info(f"Scanning {len(TICKERS)} candidate tickers for matching industry + cap≤$10B")
-    log.info(f"Target industries: {TARGET_INDUSTRIES}")
-    log.info(f"Limit: {MAX_COMPANIES} companies (first matches, no sort)")
+    # ── Step 1: Build ticker universe from index constituents ──
+    log.info("Building ticker universe from S&P 500 + NASDAQ + Dow Jones constituents")
+    universe = {}   # symbol -> {name, sector, ...}
 
+    for idx in ["sp500", "nasdaq", "dowjones"]:
+        constituents = fmp.get_index_constituents(idx)
+        log.info(f"  {idx}: {len(constituents)} constituents")
+        for c in constituents:
+            sym = c.get("symbol")
+            if sym and sym not in universe:
+                universe[sym] = c
+
+    log.info(f"Unique tickers in universe: {len(universe)}")
+
+    # ── Step 1b: Fetch profiles to get market cap, then filter < $10B ──
+    log.info(f"Fetching profiles and filtering to market cap < ${MAX_MARKET_CAP/1e9:.0f}B ...")
     qualified = []
-    skipped_industry = 0
-    skipped_cap = 0
+    skipped_too_large = 0
     skipped_no_profile = 0
-    seen_symbols = set()
 
-    for i, ticker in enumerate(TICKERS):
+    symbols = list(universe.keys())
+    for i, sym in enumerate(symbols):
         if len(qualified) >= MAX_COMPANIES:
-            log.info(f"Reached limit of {MAX_COMPANIES} companies — stopping early")
+            log.info(f"Reached limit of {MAX_COMPANIES} companies — stopping")
             break
 
-        profile = fmp.get_profile(ticker)
+        profile = fmp.get_profile(sym)
         if not profile:
             skipped_no_profile += 1
             continue
 
-        industry = profile.get("industry", "")
-        sector = profile.get("sector", "")
-        market_cap = profile.get("marketCap", 0) or 0
-
-        # Check industry match
-        if not industry_matches(industry) and not industry_matches(sector):
-            skipped_industry += 1
+        market_cap = profile.get("marketCap") or 0
+        if market_cap >= MAX_MARKET_CAP:
+            skipped_too_large += 1
             continue
-
-        # Check market cap
-        if market_cap > 10_000_000_000:
-            skipped_cap += 1
-            ms = f"${market_cap/1e9:.2f}B"
-            log.debug(f"  -> {ticker:6s} exceeds $10B ({ms}) — skipped")
-            continue
-
-        if ticker in seen_symbols:
-            continue
-        seen_symbols.add(ticker)
 
         qualified.append({
-            "symbol": ticker,
-            "company_name": profile.get("companyName", ""),
-            "exchange": profile.get("exchange", ""),
-            "sector": sector,
-            "industry": industry,
-            "market_cap": market_cap,
-            "price": profile.get("price"),
-            "beta": profile.get("beta"),
-            "volume": profile.get("volume"),
+            "symbol":        sym,
+            "company_name":  profile.get("companyName", ""),
+            "exchange":      profile.get("exchange", ""),
+            "sector":        profile.get("sector", ""),
+            "industry":      profile.get("industry", ""),
+            "market_cap":    market_cap,
+            "price":         profile.get("price"),
+            "beta":          profile.get("beta"),
+            "volume":        profile.get("volume"),
         })
 
-        ms = f"${market_cap/1e9:.2f}B" if market_cap >= 1e9 else f"${market_cap/1e6:.1f}M"
-        log.info(f"  ✓ {ticker:6s} {profile.get('companyName',''):35s} | "
-                 f"{industry:35s} | {ms:>10s}")
+        if len(qualified) % 25 == 0:
+            log.info(f"  ... {len(qualified)} qualified so far ({i+1}/{len(symbols)} scanned)")
 
     log.info(f"\n{'='*60}")
-    log.info(f"  Scanned:     {len(TICKERS)}")
-    log.info(f"  No profile:  {skipped_no_profile}")
-    log.info(f"  Wrong ind:   {skipped_industry}")
-    log.info(f"  >$10B:       {skipped_cap}")
-    log.info(f"  Qualified:   {len(qualified)}")
+    log.info(f"  Universe:         {len(universe)} tickers")
+    log.info(f"  No profile:       {skipped_no_profile}")
+    log.info(f"  ≥$10B (skipped):  {skipped_too_large}")
+    log.info(f"  Qualified (<$10B): {len(qualified)}")
     log.info(f"{'='*60}")
+
+    # Print top 20 smallest (closest to $10B ceiling is most interesting for SMID)
+    for c in sorted(qualified, key=lambda x: x["market_cap"] or 0, reverse=True)[:20]:
+        ms = f"${c['market_cap']/1e9:.2f}B"
+        log.info(f"  ✓ {c['symbol']:6s} {c['company_name']:40s} {ms:>10s}  {c.get('sector',''):20s}")
 
     if not qualified:
         log.warning("No qualifying companies found.")

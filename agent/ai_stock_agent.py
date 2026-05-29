@@ -116,22 +116,22 @@ LEFT JOIN transcript_freshness tf ON tf.symbol = l.symbol
 LEFT JOIN filing_freshness     ff ON ff.symbol = l.symbol
 WHERE
   -- Valuation: at least one multiple must be undemanding
-  (l.peg_ratio     < 1.2  OR
-   l.ev_to_sales   < 3.0  OR
-   l.forward_pe    < 25   OR
-   l.pe_trailing   < 25)
-  -- Growth: real revenue growth required
-  AND l.revenue_growth > 0.08
-  -- Margin floor: company must be a real business
-  AND l.gross_profit_margin > 0.32
-  -- Size: SMID focus ($150M – $8B)
-  AND l.market_cap BETWEEN 150000000 AND 8000000000
+  (l.peg_ratio     < 3.0  OR l.peg_ratio IS NULL OR
+   l.ev_to_sales   < 8.0  OR
+   l.forward_pe    < 30   OR l.forward_pe IS NULL OR
+   l.pe_trailing   < 30)
+  -- Growth: positive revenue trajectory preferred
+  AND (l.revenue_growth > 0 OR l.revenue_growth IS NULL)
+  -- Margin floor: some operating substance
+  AND (l.gross_profit_margin > 0.25 OR l.gross_profit_margin IS NULL)
+  -- Size: mid-cap focus ($500M – $15B)
+  AND l.market_cap BETWEEN 500000000 AND 15000000000
   -- Profitability: not deeply burning cash
-  AND (l.net_income > 0 OR l.operating_cash_flow > -20000000)
+  AND (l.net_income > -50000000 OR l.net_income IS NULL)
   -- Debt: manageable
-  AND (l.debt_to_equity < 4.0 OR l.debt_to_equity IS NULL)
+  AND (l.debt_to_equity < 6.0 OR l.debt_to_equity IS NULL)
   -- Freshness: recent transcript available to read
-  AND tf.latest_transcript_date > CURRENT_DATE - INTERVAL '120 days'
+  AND tf.latest_transcript_date > CURRENT_DATE - INTERVAL '180 days'
 ORDER BY triage_rank DESC NULLS LAST
 LIMIT 250;
 """

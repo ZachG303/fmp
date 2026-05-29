@@ -1,0 +1,10 @@
+# Environment variables (contains API keys)
+.env
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Generated HTML reports (regeneratable)
+agent_results.html
