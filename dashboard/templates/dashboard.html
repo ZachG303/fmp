@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Financial Data Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-card-hover: #273548;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent-blue: #3b82f6;
+            --accent-green: #22c55e;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+            --accent-purple: #8b5cf6;
+            --border-color: #334155;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        .navbar {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.75rem 0;
+        }
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.4rem;
+            color: var(--text-primary) !important;
+        }
+        .navbar-brand i {
+            color: var(--accent-blue);
+            margin-right: 0.5rem;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px -2px rgba(0,0,0,0.4);
+        }
+        .card-header {
+            background: transparent;
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 1.25rem;
+            font-weight: 600;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .card-header i {
+            font-size: 1.1rem;
+        }
+        .stat-card {
+            text-align: center;
+            padding: 1.25rem;
+        }
+        .stat-card .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+        .stat-card .stat-label {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .table {
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            margin-bottom: 0;
+        }
+        .table thead th {
+            border-bottom: 2px solid var(--border-color);
+            color: var(--text-secondary);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+            padding: 0.75rem;
+            position: sticky;
+            top: 0;
+            background: var(--bg-card);
+        }
+        .table td {
+            padding: 0.75rem;
+            border-color: var(--border-color);
+            vertical-align: middle;
+        }
+        .table tbody tr:hover {
+            background: var(--bg-card-hover);
+        }
+        .table-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .table-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: var(--bg-dark);
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+        .badge-sector {
+            background: rgba(59,130,246,0.15);
+            color: var(--accent-blue);
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        .badge-pe {
+            background: rgba(34,197,94,0.15);
+            color: var(--accent-green);
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+        }
+        .badge-pe.high {
+            background: rgba(239,68,68,0.15);
+            color: var(--accent-red);
+        }
+        .search-box {
+            background: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 0.6rem 1rem;
+            width: 100%;
+            transition: border-color 0.15s;
+        }
+        .search-box:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        .search-box::placeholder {
+            color: var(--text-secondary);
+        }
+        .filter-select {
+            background: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            padding: 0.6rem 1rem;
+        }
+        .filter-select:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+        .loading .spinner-border {
+            margin-right: 1rem;
+        }
+        .text-money { color: var(--accent-green); }
+        .text-loss  { color: var(--accent-red); }
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+        .company-detail-modal .modal-content {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        .company-detail-modal .modal-header {
+            border-bottom: 1px solid var(--border-color);
+        }
+        .company-detail-modal .modal-footer {
+            border-top: 1px solid var(--border-color);
+        }
+        .company-detail-modal .btn-close {
+            filter: invert(1);
+        }
+        .metric-label {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .metric-value {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        .sortable {
+            cursor: pointer;
+            user-select: none;
+        }
+        .sortable:hover {
+            color: var(--accent-blue) !important;
+        }
+        .sortable i {
+            font-size: 0.7rem;
+            margin-left: 3px;
+            opacity: 0.6;
+        }
+        .nav-pills .nav-link {
+            color: var(--text-secondary);
+            border-radius: 8px;
+            padding: 0.5rem 1rem;
+        }
+        .nav-pills .nav-link.active {
+            background: var(--accent-blue);
+            color: white;
+        }
+        .nav-pills .nav-link:hover:not(.active) {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+        }
+        .refresh-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            border-radius: 8px;
+            padding: 0.4rem 0.8rem;
+            transition: all 0.15s;
+        }
+        .refresh-btn:hover {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-out;
+        }
+        @media (max-width: 768px) {
+            .stat-card .stat-value { font-size: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ─── Navbar ─── -->
+<nav class="navbar">
+    <div class="container-fluid px-4">
+        <span class="navbar-brand">
+            <i class="bi bi-bar-chart-line-fill"></i>
+            Financial Dashboard
+        </span>
+        <div class="d-flex align-items-center gap-3">
+            <small class="text-secondary d-none d-md-inline">
+                <i class="bi bi-database me-1"></i>
+                <span id="companyCount">—</span> companies
+            </small>
+            <button class="refresh-btn" onclick="loadDashboard()" title="Refresh data">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid px-4 py-4">
+
+    <!-- ─── Summary Stats ─── -->
+    <div class="row g-3 mb-4" id="summaryRow">
+        <div class="col-6 col-md-3">
+            <div class="card stat-card fade-in">
+                <div class="stat-value" id="statCompanies">—</div>
+                <div class="stat-label"><i class="bi bi-building me-1"></i> Companies</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card stat-card fade-in">
+                <div class="stat-value" id="statOver1B">—</div>
+                <div class="stat-label"><i class="bi bi-currency-dollar me-1"></i> Over $1B</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card stat-card fade-in">
+                <div class="stat-value" id="statAvgMcap">—</div>
+                <div class="stat-label"><i class="bi bi-graph-up-arrow me-1"></i> Avg Mkt Cap</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card stat-card fade-in">
+                <div class="stat-value" id="statIndustries">—</div>
+                <div class="stat-label"><i class="bi bi-tags me-1"></i> Industries</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Charts Row ─── -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <i class="bi bi-pie-chart-fill text-primary"></i> Market Cap Distribution
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="mcapChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <i class="bi bi-bar-chart-fill text-success"></i> Companies by Sector
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="sectorChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Top P/E & Recent Filings ─── -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <i class="bi bi-arrow-up-short text-warning"></i> Lowest P/E (Top 10)
+                    <small class="text-secondary ms-2 fw-normal">— cheapest relative to earnings</small>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container">
+                        <table class="table table-dark table-striped mb-0" id="topPeTable">
+                            <thead>
+                                <tr>
+                                    <th>Symbol</th>
+                                    <th>Company</th>
+                                    <th>Sector</th>
+                                    <th class="text-end">Mkt Cap</th>
+                                    <th class="text-end">P/E</th>
+                                    <th class="text-end">EV/EBITDA</th>
+                                </tr>
+                            </thead>
+                            <tbody id="topPeBody">
+                                <tr><td colspan="6" class="text-center text-secondary">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header">
+                    <i class="bi bi-file-earmark-text text-info"></i> Recent SEC Filings
+                    <small class="text-secondary ms-2 fw-normal">— latest 15</small>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container">
+                        <table class="table table-dark table-striped mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Symbol</th>
+                                    <th>Type</th>
+                                    <th>Company</th>
+                                    <th>Link</th>
+                                </tr>
+                            </thead>
+                            <tbody id="filingsBody">
+                                <tr><td colspan="5" class="text-center text-secondary">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Company Browser ─── -->
+    <div class="card">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div>
+                <i class="bi bi-table text-primary"></i> Company Browser
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <input type="text" class="search-box" id="searchBox" placeholder="Search by name or symbol..." style="max-width:260px;">
+                <select class="filter-select" id="sectorFilter" style="max-width:180px;">
+                    <option value="">All Sectors</option>
+                </select>
+                <button class="refresh-btn" onclick="loadCompanies()">
+                    <i class="bi bi-search"></i> Search
+                </button>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-container" style="max-height:500px;">
+                <table class="table table-dark mb-0" id="companyTable">
+                    <thead>
+                        <tr>
+                            <th class="sortable" onclick="sortCompanies('symbol')">Symbol <i class="bi bi-arrow-down-up"></i></th>
+                            <th class="sortable" onclick="sortCompanies('company_name')">Company <i class="bi bi-arrow-down-up"></i></th>
+                            <th>Sector</th>
+                            <th>Industry</th>
+                            <th class="sortable text-end" onclick="sortCompanies('market_cap')">Mkt Cap <i class="bi bi-arrow-down-up"></i></th>
+                            <th class="text-end">Price</th>
+                            <th class="text-end">P/E</th>
+                            <th class="text-end">P/B</th>
+                            <th class="text-end">Div Yield</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="companyBody">
+                        <tr><td colspan="10" class="text-center text-secondary">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ─── Company Detail Modal ─── -->
+<div class="modal fade company-detail-modal" id="companyModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><span id="modalSymbol"></span> — <span id="modalName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <div class="loading"><div class="spinner-border spinner-border-sm me-2"></div> Loading details...</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── State ───
+let mcapChart = null;
+let sectorChart = null;
+let currentSort = { by: 'market_cap', dir: 'desc' };
+
+// ─── Utility ───
+function fmtMarketCap(mc) {
+    if (!mc) return '—';
+    if (mc >= 1e12) return `$${(mc/1e12).toFixed(2)}T`;
+    if (mc >= 1e9)  return `$${(mc/1e9).toFixed(2)}B`;
+    if (mc >= 1e6)  return `$${(mc/1e6).toFixed(1)}M`;
+    return `$${(mc/1e3).toFixed(0)}K`;
+}
+
+function fmtRatio(v, decimals=2) {
+    if (v === null || v === undefined) return '—';
+    return Number(v).toFixed(decimals);
+}
+
+function fmtPercent(v) {
+    if (v === null || v === undefined) return '—';
+    return (v * 100).toFixed(2) + '%';
+}
+
+function peClass(pe) {
+    if (!pe || pe <= 0) return '';
+    return pe < 15 ? '' : 'high';
+}
+
+// ─── Load Dashboard ───
+async function loadDashboard() {
+    try {
+        const res = await fetch('/api/dashboard');
+        const data = await res.json();
+        const s = data.summary;
+
+        document.getElementById('statCompanies').textContent = s.total_companies;
+        document.getElementById('statOver1B').textContent = s.over_1b;
+        document.getElementById('statAvgMcap').textContent = fmtMarketCap(s.avg_market_cap_m * 1e6);
+        document.getElementById('statIndustries').textContent = s.distinct_industries;
+        document.getElementById('companyCount').textContent = s.total_companies;
+
+        // Market Cap Chart
+        const mcapLabels = data.mcap_distribution.map(d => d.bucket);
+        const mcapValues = data.mcap_distribution.map(d => Number(d.cnt));
+        const mcapColors = ['#3b82f6','#22c55e','#f59e0b','#ef4444','#8b5cf6','#ec4899'];
+
+        if (mcapChart) mcapChart.destroy();
+        const ctx1 = document.getElementById('mcapChart').getContext('2d');
+        mcapChart = new Chart(ctx1, {
+            type: 'doughnut',
+            data: {
+                labels: mcapLabels,
+                datasets: [{
+                    data: mcapValues,
+                    backgroundColor: mcapColors.slice(0, mcapLabels.length),
+                    borderWidth: 0,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: { color: '#94a3b8', font: { size: 11 }, padding: 12 }
+                    }
+                }
+            }
+        });
+
+        // Sector Chart
+        const secLabels = data.sectors.map(d => d.sector);
+        const secValues = data.sectors.map(d => Number(d.cnt));
+        const secColors = ['#3b82f6','#22c55e','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316'];
+
+        if (sectorChart) sectorChart.destroy();
+        const ctx2 = document.getElementById('sectorChart').getContext('2d');
+        sectorChart = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: secLabels,
+                datasets: [{
+                    label: 'Companies',
+                    data: secValues,
+                    backgroundColor: secColors.slice(0, secLabels.length),
+                    borderRadius: 4,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#94a3b8', stepSize: 1 },
+                        grid: { color: '#1e293b' }
+                    },
+                    y: {
+                        ticks: { color: '#94a3b8', font: { size: 10 } },
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // Top P/E Table
+        const peBody = document.getElementById('topPeBody');
+        if (data.top_pe.length === 0) {
+            peBody.innerHTML = '<tr><td colspan="6" class="text-center text-secondary">No data</td></tr>';
+        } else {
+            peBody.innerHTML = data.top_pe.map(c => `
+                <tr class="cursor-pointer" onclick="showCompany('${c.symbol}')" style="cursor:pointer;">
+                    <td><strong>${c.symbol}</strong></td>
+                    <td>${c.company_name}</td>
+                    <td><span class="badge-sector">${c.sector || '—'}</span></td>
+                    <td class="text-end">${fmtMarketCap(c.market_cap)}</td>
+                    <td class="text-end"><span class="badge-pe ${peClass(c.pe_ratio)}">${fmtRatio(c.pe_ratio)}</span></td>
+                    <td class="text-end">${fmtRatio(c.ev_to_ebitda)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Recent Filings
+        const filingsBody = document.getElementById('filingsBody');
+        if (data.recent_filings.length === 0) {
+            filingsBody.innerHTML = '<tr><td colspan="5" class="text-center text-secondary">No filings</td></tr>';
+        } else {
+            filingsBody.innerHTML = data.recent_filings.map(f => `
+                <tr>
+                    <td><small>${f.filing_date || '—'}</small></td>
+                    <td><strong>${f.symbol}</strong></td>
+                    <td><span class="badge bg-secondary">${f.filing_type}</span></td>
+                    <td>${f.company_name || ''}</td>
+                    <td>
+                        ${f.sec_url ? `<a href="${f.sec_url}" target="_blank" class="text-info"><i class="bi bi-box-arrow-up-right"></i></a>` : '—'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Sector filter dropdown
+        const sel = document.getElementById('sectorFilter');
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="">All Sectors</option>' +
+            data.sectors.map(s => `<option value="${s.sector}">${s.sector} (${s.cnt})</option>`).join('');
+        sel.value = currentVal;
+
+    } catch (err) {
+        console.error('Dashboard load error:', err);
+    }
+}
+
+// ─── Load Companies Table ───
+async function loadCompanies() {
+    const search = document.getElementById('searchBox').value;
+    const sector = document.getElementById('sectorFilter').value;
+    const params = new URLSearchParams({
+        search, sector,
+        sort_by: currentSort.by,
+        sort_dir: currentSort.dir
+    });
+
+    try {
+        const res = await fetch(`/api/companies?${params}`);
+        const data = await res.json();
+        const body = document.getElementById('companyBody');
+
+        if (data.length === 0) {
+            body.innerHTML = '<tr><td colspan="10" class="text-center text-secondary">No companies found</td></tr>';
+            return;
+        }
+
+        body.innerHTML = data.map(c => `
+            <tr onclick="showCompany('${c.symbol}')" style="cursor:pointer;">
+                <td><strong>${c.symbol}</strong></td>
+                <td>${c.company_name}</td>
+                <td><span class="badge-sector">${c.sector || '—'}</span></td>
+                <td><small>${c.industry || '—'}</small></td>
+                <td class="text-end">${fmtMarketCap(c.market_cap)}</td>
+                <td class="text-end">${c.price ? '$' + Number(c.price).toFixed(2) : '—'}</td>
+                <td class="text-end"><span class="badge-pe ${peClass(c.pe_ratio)}">${fmtRatio(c.pe_ratio)}</span></td>
+                <td class="text-end">${fmtRatio(c.pb_ratio)}</td>
+                <td class="text-end">${fmtPercent(c.dividend_yield)}</td>
+                <td><i class="bi bi-chevron-right text-secondary"></i></td>
+            </tr>
+        `).join('');
+    } catch (err) {
+        console.error('Companies load error:', err);
+    }
+}
+
+function sortCompanies(by) {
+    if (currentSort.by === by) {
+        currentSort.dir = currentSort.dir === 'desc' ? 'asc' : 'desc';
+    } else {
+        currentSort.by = by;
+        currentSort.dir = 'desc';
+    }
+    loadCompanies();
+}
+
+// ─── Company Detail Modal ───
+async function showCompany(symbol) {
+    const modal = new bootstrap.Modal(document.getElementById('companyModal'));
+    document.getElementById('modalSymbol').textContent = symbol;
+    document.getElementById('modalName').textContent = '';
+    document.getElementById('modalBody').innerHTML =
+        '<div class="loading"><div class="spinner-border spinner-border-sm me-2"></div> Loading details...</div>';
+    modal.show();
+
+    try {
+        const res = await fetch(`/api/company/${symbol}`);
+        const data = await res.json();
+
+        if (data.error) {
+            document.getElementById('modalBody').innerHTML = `<div class="alert alert-danger">${data.error}</div>`;
+            return;
+        }
+
+        const c = data.company;
+        document.getElementById('modalSymbol').textContent = c.symbol;
+        document.getElementById('modalName').textContent = c.company_name;
+
+        const vals = data.valuations || [];
+        const filings = data.filings || [];
+        const transcripts = data.transcripts || [];
+        const latestVal = vals.length > 0 ? vals[0] : {};
+
+        let html = `
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3 text-center">
+                    <div class="metric-label">Market Cap</div>
+                    <div class="metric-value text-money">${fmtMarketCap(c.market_cap)}</div>
+                </div>
+                <div class="col-6 col-md-3 text-center">
+                    <div class="metric-label">Price</div>
+                    <div class="metric-value">${c.price ? '$' + Number(c.price).toFixed(2) : '—'}</div>
+                </div>
+                <div class="col-6 col-md-3 text-center">
+                    <div class="metric-label">Beta</div>
+                    <div class="metric-value">${c.beta ? Number(c.beta).toFixed(2) : '—'}</div>
+                </div>
+                <div class="col-6 col-md-3 text-center">
+                    <div class="metric-label">Volume</div>
+                    <div class="metric-value">${c.volume ? Number(c.volume).toLocaleString() : '—'}</div>
+                </div>
+            </div>
+            <hr class="border-secondary">
+            <h6 class="mb-3"><i class="bi bi-graph-up text-success me-1"></i> Valuation Metrics (Latest)</h6>
+            <div class="row g-2 mb-4">
+                <div class="col-4 col-md-3"><div class="metric-label">P/E</div><div>${fmtRatio(latestVal.pe_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">P/B</div><div>${fmtRatio(latestVal.pb_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">P/S</div><div>${fmtRatio(latestVal.ps_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">EV/EBITDA</div><div>${fmtRatio(latestVal.ev_to_ebitda)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">D/E</div><div>${fmtRatio(latestVal.debt_to_equity)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">Current Ratio</div><div>${fmtRatio(latestVal.current_ratio)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">ROE</div><div>${fmtPercent(latestVal.return_on_equity)}</div></div>
+                <div class="col-4 col-md-3"><div class="metric-label">ROA</div><div>${fmtPercent(latestVal.return_on_assets)}</div></div>
+            </div>`;
+
+        // Valuation history mini-table
+        if (vals.length > 0) {
+            html += `
+                <hr class="border-secondary">
+                <h6 class="mb-3"><i class="bi bi-clock-history text-info me-1"></i> Valuation History</h6>
+                <div class="table-container" style="max-height:200px;">
+                <table class="table table-dark table-sm">
+                    <thead><tr>
+                        <th>Date</th><th class="text-end">P/E</th><th class="text-end">P/B</th>
+                        <th class="text-end">EV/EBITDA</th><th class="text-end">D/E</th><th class="text-end">ROE</th>
+                    </tr></thead>
+                    <tbody>
+                        ${vals.map(v => `
+                            <tr>
+                                <td>${v.date}</td>
+                                <td class="text-end">${fmtRatio(v.pe_ratio)}</td>
+                                <td class="text-end">${fmtRatio(v.pb_ratio)}</td>
+                                <td class="text-end">${fmtRatio(v.ev_to_ebitda)}</td>
+                                <td class="text-end">${fmtRatio(v.debt_to_equity)}</td>
+                                <td class="text-end">${fmtPercent(v.return_on_equity)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table></div>`;
+        }
+
+        // SEC Filings
+        if (filings.length > 0) {
+            html += `
+                <hr class="border-secondary">
+                <h6 class="mb-3"><i class="bi bi-file-earmark-text text-warning me-1"></i> SEC Filings</h6>
+                <div class="table-container" style="max-height:250px;">
+                <table class="table table-dark table-sm">
+                    <thead><tr>
+                        <th>Date</th><th>Type</th><th>Description</th><th>Link</th>
+                    </tr></thead>
+                    <tbody>
+                        ${filings.map(f => `
+                            <tr>
+                                <td>${f.filing_date}</td>
+                                <td><span class="badge bg-secondary">${f.filing_type}</span></td>
+                                <td><small>${(f.description || '').substring(0, 80)}${(f.description||'').length > 80 ? '…' : ''}</small></td>
+                                <td>${f.sec_url ? `<a href="${f.sec_url}" target="_blank" class="text-info"><i class="bi bi-box-arrow-up-right"></i></a>` : '—'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table></div>`;
+        }
+
+        // Earnings Transcripts
+        if (transcripts.length > 0) {
+            html += `
+                <hr class="border-secondary">
+                <h6 class="mb-3"><i class="bi bi-mic text-info me-1"></i> Earnings Transcripts</h6>
+                ${transcripts.map(t => `
+                    <div class="card mb-2 bg-dark border-secondary">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center" style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#transcript-${t.year_qtr}">
+                            <span><strong>${t.year_qtr}</strong> <small class="text-secondary">${t.date || '—'}</small></span>
+                            <i class="bi bi-chevron-down text-secondary"></i>
+                        </div>
+                        <div class="collapse" id="transcript-${t.year_qtr}">
+                            <div class="card-body" style="max-height:400px; overflow-y:auto; font-size:0.8rem; line-height:1.5; white-space:pre-wrap; color:var(--text-secondary);">
+                                ${t.content || 'No transcript content available.'}
+                            </div>
+                        </div>
+                    </div>
+                `).join('')}`;
+        }
+
+        document.getElementById('modalBody').innerHTML = html;
+    } catch (err) {
+        document.getElementById('modalBody').innerHTML =
+            `<div class="alert alert-danger">Failed to load company details: ${err.message}</div>`;
+    }
+}
+
+// ─── Event Listeners ───
+document.getElementById('searchBox').addEventListener('keyup', (e) => {
+    if (e.key === 'Enter') loadCompanies();
+});
+document.getElementById('sectorFilter').addEventListener('change', loadCompanies);
+
+// ─── Init ───
+loadDashboard();
+loadCompanies();
+</script>
+</body>
+</html>

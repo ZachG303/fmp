@@ -1,0 +1,57 @@
+version: "3.9"
+
+services:
+
+  # ── PostgreSQL Database ──
+  db:
+    image: postgres:16-alpine
+    container_name: fmp_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agent_puller
+      POSTGRES_PASSWORD: agent_puller_secret
+      POSTGRES_DB: agent_puller_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent_puller -d agent_puller_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FMP Data Pipeline ──
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile.pipeline
+    container_name: fmp_pipeline
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FMP_API_KEY: ${FMP_API_KEY:-}
+      DATABASE_URL: postgresql://agent_puller:agent_puller_secret@db:5432/agent_puller_db
+    profiles:
+      - pipeline
+    restart: "no"
+
+  # ── Flask Dashboard ──
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    container_name: fmp_dashboard
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://agent_puller:agent_puller_secret@db:5432/agent_puller_db
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
