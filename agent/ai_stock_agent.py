@@ -173,7 +173,9 @@ or contracts:
   references to "AI tailwinds" do not count.
 
 B. FUNDAMENTAL QUALITY (0–25 points)
-  - Revenue growth TTM > 20%: 10 pts | 10–20%: 6 pts | < 10%: 2 pts
+  - Revenue growth in relevant thematic revenue segments > 20%: 10 pts | 10–20%: 6 pts | < 10%: 2 pts
+      * If segment-level growth tied to the theme is available in transcripts/filings, use that as the primary basis.
+      * Only use whole-company revenue growth when segment-specific evidence is absent or inconclusive.
   - Gross margin > 60%: 8 pts | 40–60%: 5 pts | 32–40%: 3 pts
   - Earnings or FCF acceleration (current Q > prior Q growth rate): 5 pts
   - Revenue visibility (backlog, awarded orders, recurring): 2 pts bonus
